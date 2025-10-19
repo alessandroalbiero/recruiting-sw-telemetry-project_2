@@ -48,6 +48,14 @@ void write_message(std::ofstream &o)
 
     char *m = message_queue.front();
 
+    if (stop.load())
+    {
+        o.close();
+        lock.unlock();
+        delete[] m;
+        return;
+    }
+
     int prev_state = state;
 
     auto now = std::chrono::system_clock::now();
@@ -92,6 +100,11 @@ int main(void)
 
             queue_cv.wait(lock, []
                           { return !message_queue.empty(); });
+
+            if (stop.load())
+            {
+                break;
+            }
 
             char *m = message_queue.front();
             message_queue.pop();
