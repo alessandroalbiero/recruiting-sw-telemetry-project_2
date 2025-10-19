@@ -33,6 +33,7 @@ void thread_operations()
         else
         {
             stop.exchange(true);
+            queue_cv.notify_one();
         }
     }
 }
