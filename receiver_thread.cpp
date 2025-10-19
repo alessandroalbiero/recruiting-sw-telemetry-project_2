@@ -13,10 +13,10 @@ extern "C"
 
 void thread_operations()
 {
-    char message[MAX_CAN_MESSAGE_SIZE];
 
     while (!stop.load())
     {
+        char message[MAX_CAN_MESSAGE_SIZE];
 
         int is_received = can_receive(message);
 
@@ -24,11 +24,15 @@ void thread_operations()
         {
 
             std::unique_lock<std::mutex> lock(queue_mutex);
-            
-            message_queue.push(message);
+            char *msg_cpy = new char[strlen(message) + 1];
+            strcpy(msg_cpy, message);
+            message_queue.push(msg_cpy);
             lock.unlock();
             queue_cv.notify_one();
-
+        }
+        else
+        {
+            stop.exchange(true);
         }
     }
 }

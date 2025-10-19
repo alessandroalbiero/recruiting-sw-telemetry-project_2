@@ -10,7 +10,7 @@ The functions in **fake_receiver.h** will simulate an interface to CAN bus (prot
 
 You will implement a basic [Finite State Machine](#finite-state-machine) with Idle and Run states, both in Idle and Run you will receive data from "CAN" and [Parse](#parsing) them. Two specific messages will trigger a state transition. The telemetry will log the data only in Run state. Then, with the parsed messages, compute some basic [statistics](#statistics).  
 To receive messages, you will need to use a multithread approach, this means that you will need to start a thread.
-The thread will only receive data using the function *can_receive* (defined in *fake_receiver.h*). When implementing the second thread, take into consideration data race, and be careful to avoid two thread accessing the same memory location simultaneously.  
+The thread will only receive data using the function _can_receive_ (defined in _fake_receiver.h_). When implementing the second thread, take into consideration data race, and be careful to avoid two thread accessing the same memory location simultaneously.  
 The received data has to be processed in the main thread.  
 The second thread must be implemented in a separate file from main.cc .
 
@@ -109,10 +109,10 @@ For each message ID, compute the statistics of the elapsed time beween messages 
 
 Compute the mean time (in milliseconds) between each message. Note that message frequencies are different for each ID. Each time the FSM transitions to Stop, your script must save a [CSV](https://it.wikipedia.org/wiki/Comma-separated_values) containing the computed values (in number):
 
-|ID|number_of_messages|mean_time|
-|-:|-:|-:|
-|0A0|1|100|
-|181|100|0.01|
+|  ID | number_of_messages | mean_time |
+| --: | -----------------: | --------: |
+| 0A0 |                  1 |       100 |
+| 181 |                100 |      0.01 |
 
 ## Getting started
 
