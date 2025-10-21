@@ -5,6 +5,7 @@
 #include <fstream>
 #include <queue>
 #include <receiver_thread.h>
+#include <string>
 
 extern "C"
 {
@@ -13,27 +14,25 @@ extern "C"
 
 void thread_operations()
 {
-
-    while (!stop.load())
+    while (true)
     {
         char message[MAX_CAN_MESSAGE_SIZE];
+        int received = can_receive(message);
+        std::unique_lock<std::mutex> lock(queue_mutex);
 
-        int is_received = can_receive(message);
-
-        if (is_received > 0)
+        if (received != -1)
         {
-
-            std::unique_lock<std::mutex> lock(queue_mutex);
-            char *msg_cpy = new char[strlen(message) + 1];
-            strcpy(msg_cpy, message);
-            message_queue.push(msg_cpy);
+            message_queue.push(std::string(message));
             lock.unlock();
             queue_cv.notify_one();
         }
         else
         {
-            stop.exchange(true);
-            queue_cv.notify_one();
+            thread_finished.store(true);
+            lock.unlock();
+            queue_cv.notify_all();
+            std::cout << "Siamo alla fine!" << std::endl;
+            break;
         }
     }
 }

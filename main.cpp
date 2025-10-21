@@ -15,24 +15,22 @@ extern "C"
 #include "fake_receiver.h"
 }
 
-#define IDLE 1
-#define RUN 2
-
-int state;
 int sessions = 1;
 
-bool message_contoller(char *message)
+bool message_contoller(const std::string &message)
 {
 
-    if (!strcmp(message, "0A0#6601") || !strcmp(message, "0A0#FF01"))
+    if (message == "0A0#6601" || message == "0A0#FF01")
     {
-        state = RUN;
+        state.store(RUN);
+        std::cout << "Nuovo stato : RUN" << std::endl;
         return true;
     }
 
-    if (!strcmp(message, "0A0#66FF"))
+    if (message == "0A0#66FF")
     {
-        state = IDLE;
+        state.store(IDLE);
+        std::cout << "Nuovo stato : IDLE" << std::endl;
         return true;
     }
 
@@ -44,35 +42,32 @@ void write_message(std::ofstream &o)
     std::unique_lock<std::mutex> lock(queue_mutex);
 
     queue_cv.wait(lock, []
-                  { return !message_queue.empty(); });
+                  { return !message_queue.empty() || thread_finished.load(); });
 
-    char *m = message_queue.front();
-
-    if (stop.load())
-    {
-        o.close();
-        lock.unlock();
-        delete[] m;
+    if (message_queue.empty() && thread_finished.load())
         return;
-    }
 
-    int prev_state = state;
+    if (message_queue.empty())
+        return;
 
-    auto now = std::chrono::system_clock::now();
-    std::time_t timestamp = std::chrono::system_clock::to_time_t(now);
-    auto precision_ms = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()) % 1000;
-    o << std::put_time(std::localtime(&timestamp), "%Y-%m-%d %H:%M:%S") << "." << std::setfill('0') << std::setw(3) << precision_ms.count() << "  " << m << std::endl;
-
+    std::string m = std::move(message_queue.front());
     message_queue.pop();
     lock.unlock();
 
-    if (message_contoller(m) && state != prev_state)
-    {
-        o.close();
-        sessions += 1;
-    }
+    int prev_state = state.load();
 
-    delete[] m;
+    auto now = std::chrono::system_clock::now();
+    std::time_t timestamp = std::chrono::system_clock::to_time_t(now);
+    std::tm buf;
+    localtime_r(&timestamp, &buf);
+    auto precision_ms = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()) % 1000;
+    o << std::put_time(&buf, "%Y-%m-%d %H:%M:%S") << "." << std::setfill('0') << std::setw(3) << precision_ms.count() << "  " << m << std::endl;
+    o.flush();
+
+    if (message_contoller(m) && state.load() != prev_state)
+    {
+        ++sessions;
+    }
 }
 
 const char *filename = "candump.log";
@@ -89,50 +84,50 @@ int main(void)
 
     std::thread rc(thread_operations);
 
-    state = IDLE;
-
-    while (!stop.load())
+    while (!thread_finished.load() || !message_queue.empty())
     {
 
-        if (state == IDLE)
+        if (state.load() == IDLE)
         {
+
             std::unique_lock<std::mutex> lock(queue_mutex);
-
             queue_cv.wait(lock, []
-                          { return !message_queue.empty(); });
+                          { return !message_queue.empty() || thread_finished.load(); });
 
-            if (stop.load())
+            if (!message_queue.empty())
             {
-                break;
+                std::string m = message_queue.front();
+                message_queue.pop();
+                lock.unlock();
+                message_contoller(m);
             }
-
-            char *m = message_queue.front();
-            message_queue.pop();
-
-            message_contoller(m);
-
-            delete[] m;
+            else
+            {
+                lock.unlock();
+            }
         }
-
         else
         {
             std::string name_file_session = "session-" + std::to_string(sessions) + ".log";
-            std::ofstream log_file(name_file_session, std::ios::app);
+            std::ofstream log_file(name_file_session, std::ios::out);
 
             if (!log_file.is_open())
             {
-                std::cout << "Error: impossible to open the file!" << std::endl;
-                return 50;
+                std::cerr << "Error: impossible to open the file!" << std::endl;
+                break;
             }
-
-            while (state == RUN)
-            {
+            while (state.load() == RUN && (!thread_finished.load() || !message_queue.empty()))
                 write_message(log_file);
-            }
+            if (log_file.is_open())
+                log_file.close();
         }
     }
+    if (rc.joinable())
+        rc.join();
 
-    rc.join();
+    close_can();
+
+    std::cout << "Terminato!" << std::endl;
 
     return 0;
 }
