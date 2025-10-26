@@ -114,21 +114,14 @@ int main()
             std::vector<uint16_t> payload;
             parsing_messages(m, id, payload);
         }
-
-        if (thread_finished.load() && message_queue.empty())
-        {
-            if (file_open)
-            {
-                log_file.close();
-                std::string name_file_session = "session-" + std::to_string(sessions) + ".csv";
-                std::ofstream csv_file;
-                csv_file.open(name_file_session, std::ios::app);
-                csv(csv_file, m_s);
-                std::cout << "File finale chiuso." << std::endl;
-            }
-            break;
-        }
     }
+
+    std::cout << "File finale chiuso." << std::endl;
+    std::string name_file_session = "session-" + std::to_string(sessions) + ".csv";
+    std::ofstream csv_file;
+    csv_file.open(name_file_session, std::ios::app);
+    csv(csv_file, m_s);
+
     rc.join();
     close_can();
     std::cout << "Terminato!" << std::endl;
