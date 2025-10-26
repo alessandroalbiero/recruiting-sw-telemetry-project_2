@@ -12,3 +12,4 @@ extern std::mutex queue_mutex;
 extern std::condition_variable queue_cv;
 extern std::atomic<bool> thread_finished;
 extern std::atomic<int> state;
+

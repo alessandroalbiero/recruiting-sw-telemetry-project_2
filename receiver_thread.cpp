@@ -14,13 +14,15 @@ extern "C"
 
 void thread_operations()
 {
-    while (true)
+    while (!thread_finished.load())
     {
-        char message[MAX_CAN_MESSAGE_SIZE];
-        int received = can_receive(message);
+
+        char message[MAX_CAN_MESSAGE_SIZE+1];
+        int b_read = can_receive(message);
+
         std::unique_lock<std::mutex> lock(queue_mutex);
 
-        if (received != -1)
+        if (b_read != -1)
         {
             message_queue.push(std::string(message));
             lock.unlock();
@@ -31,8 +33,8 @@ void thread_operations()
             thread_finished.store(true);
             lock.unlock();
             queue_cv.notify_all();
-            std::cout << "Siamo alla fine!" << std::endl;
-            break;
         }
     }
+
+    std::cout << "Siamo alla fine!" << std::endl;
 }
